@@ -1,0 +1,207 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard — FMP Financial{% endblock %}
+
+{% block head %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.2/dist/chart.umd.min.js"></script>
+<link rel="stylesheet" href="/static/css/dashboard.css" />
+{% endblock %}
+
+{% block content %}
+<div class="dash-layout">
+
+    <!-- ── Sidebar ─────────────────────────────────────────────────────────── -->
+    <aside class="sidebar" id="sidebar">
+        <div class="sidebar-logo">
+            <span class="logo-icon">📈</span>
+            <span class="logo-text">FMP Financial</span>
+        </div>
+
+        <nav class="sidebar-nav">
+            <a href="/dashboard" class="sidebar-link active">
+                <span class="link-icon">📊</span>
+                <span>Dashboard</span>
+            </a>
+            {% if usuario and usuario.is_admin %}
+            <a href="/admin/" class="sidebar-link">
+                <span class="link-icon">⚙️</span>
+                <span>Administração</span>
+            </a>
+            {% endif %}
+        </nav>
+
+        <div class="sidebar-footer">
+            <div class="user-info">
+                <div class="user-avatar">{{ usuario.email[0].upper() }}</div>
+                <div class="user-details">
+                    <span class="user-email">{{ usuario.email }}</span>
+                    <span class="user-role">{% if usuario.is_admin %}Admin{% else %}Usuário{% endif %}</span>
+                </div>
+            </div>
+            <a href="/auth/logout" class="logout-btn">Sair</a>
+        </div>
+    </aside>
+
+    <!-- ── Conteúdo principal ──────────────────────────────────────────────── -->
+    <main class="dash-main">
+
+        <!-- Header -->
+        <div class="dash-header">
+            <div>
+                <h1 class="dash-title">Dashboard de Mercado</h1>
+                <p class="dash-subtitle">Série normalizada (base = 100) • Atualizado diariamente via FMP API</p>
+            </div>
+            <div class="header-actions">
+                <span class="update-badge">🟢 Ao vivo</span>
+            </div>
+        </div>
+
+        <!-- Cards de métricas removidos conforme solicitado -->
+
+        <!-- Painel de seleção -->
+        <div class="panel selector-panel">
+            <div class="panel-header">
+                <h2 class="panel-title">
+                    <span class="panel-title-icon">🔍</span> Selecionar Ativos
+                </h2>
+                <div class="panel-actions">
+                    <select id="select-dias" class="form-select select-compact" onchange="atualizarPeriodoLabel()">
+                        <option value="90">3 meses</option>
+                        <option value="180">6 meses</option>
+                        <option value="365" selected>1 ano</option>
+                        <option value="730">2 anos</option>
+                    </select>
+                    <button class="btn-outline" onclick="limparSelecao()">Limpar</button>
+                    <button class="btn-primary" id="btn-carregar" onclick="carregarGrafico()">
+                        <span class="btn-text">📊 Carregar Gráfico</span>
+                        <span class="btn-spinner hidden">⏳</span>
+                    </button>
+                </div>
+            </div>
+
+            <div class="symbol-grid">
+                <!-- Ações -->
+                <div class="symbol-col">
+                    <div class="col-header">
+                        <span class="col-dot col-dot--blue"></span>
+                        <span class="col-label">AÇÕES</span>
+                    </div>
+                    <div class="chips">
+                        {% for s in symbols_acoes %}
+                        <label class="chip" id="chip-{{ s }}">
+                            <input type="checkbox" name="symbol" value="{{ s }}" class="chip-input"
+                                onchange="onChipChange()" />
+                            <span class="chip-label">{{ s }}</span>
+                        </label>
+                        {% endfor %}
+                    </div>
+                </div>
+
+                <!-- FX -->
+                <div class="symbol-col">
+                    <div class="col-header">
+                        <span class="col-dot col-dot--green"></span>
+                        <span class="col-label">CÂMBIO (FX)</span>
+                    </div>
+                    <div class="chips">
+                        {% for s in symbols_fx %}
+                        <label class="chip" id="chip-{{ s }}">
+                            <input type="checkbox" name="symbol" value="{{ s }}" class="chip-input"
+                                onchange="onChipChange()" />
+                            <span class="chip-label">{{ s }}</span>
+                        </label>
+                        {% endfor %}
+                    </div>
+                </div>
+
+                <!-- Cripto -->
+                <div class="symbol-col">
+                    <div class="col-header">
+                        <span class="col-dot col-dot--orange"></span>
+                        <span class="col-label">CRIPTO</span>
+                    </div>
+                    <div class="chips">
+                        {% for s in symbols_cripto %}
+                        <label class="chip" id="chip-{{ s }}">
+                            <input type="checkbox" name="symbol" value="{{ s }}" class="chip-input"
+                                onchange="onChipChange()" />
+                            <span class="chip-label">{{ s }}</span>
+                        </label>
+                        {% endfor %}
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Estado: erro -->
+        <div class="alert-error" id="chart-error" style="display:none;">
+            <span>⚠️</span>
+            <span id="chart-error-msg">Erro ao carregar dados.</span>
+        </div>
+
+        <!-- Estado: loading -->
+        <div class="loading-panel" id="loading-state" style="display:none;">
+            <div class="loader-ring"></div>
+            <div class="loading-text">
+                <strong>Buscando dados...</strong>
+                <span>Pode levar até 30 segundos na primeira consulta.</span>
+            </div>
+        </div>
+
+        <!-- Gráfico -->
+        <div class="panel chart-panel" id="chart-card" style="display:none;">
+            <div class="panel-header">
+                <div>
+                    <h2 class="panel-title">
+                        <span class="panel-title-icon">📈</span>
+                        <span id="chart-title">Performance Relativa</span>
+                    </h2>
+                    <p class="chart-desc">Base 100 = primeiro dia do período</p>
+                </div>
+                <div class="panel-actions">
+                    <button class="btn-outline" onclick="exportarCSV()">⬇️ CSV</button>
+                </div>
+            </div>
+            <div class="chart-area">
+                <canvas id="grafico-precos" aria-label="Gráfico de preços normalizados"></canvas>
+            </div>
+        </div>
+
+        <!-- Tabela de resumo -->
+        <div class="panel" id="summary-card" style="display:none;">
+            <div class="panel-header">
+                <h2 class="panel-title">
+                    <span class="panel-title-icon">📋</span> Resumo dos Ativos
+                </h2>
+            </div>
+            <div class="table-wrap">
+                <table class="data-table" id="tabela-resumo">
+                    <thead>
+                        <tr>
+                            <th>Ativo</th>
+                            <th>Data</th>
+                            <th>Último Preço</th>
+                            <th>Desempenho</th>
+                            <th>Var. % (Base 100)</th>
+                        </tr>
+                    </thead>
+                    <tbody id="resumo-body"></tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- Estado inicial vazio -->
+        <div class="empty-dashboard" id="empty-state">
+            <div class="empty-illustration">📊</div>
+            <h3>Selecione ativos para começar</h3>
+            <p>Escolha um ou mais ativos acima e clique em <strong>Carregar Gráfico</strong> para visualizar a
+                performance histórica normalizada.</p>
+        </div>
+
+    </main>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="/static/js/dashboard.js"></script>
+{% endblock %}

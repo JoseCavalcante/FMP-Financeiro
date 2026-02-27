@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{% block title %}FMP Financial{% endblock %}</title>
+  <meta name="description" content="Plataforma de análise financeira com dados da FMP e Cloudflare D1." />
+  <!-- Sem Google Fonts: usar Inter nativa do SO (Windows 11/macOS) ou system-ui como fallback.
+       Zero requisições externas = página renderiza instantaneamente. -->
+  <link rel="stylesheet" href="/static/css/style.css" />
+  {% block head %}{% endblock %}
+</head>
+
+<body>
+  {% if request.cookies.get("fmp_session") %}
+  <nav class="navbar">
+    <a class="navbar-brand" href="/">
+      <span class="brand-icon">📈</span>
+      <span>FMP Financial</span>
+    </a>
+    <div class="navbar-links">
+      {% if usuario and usuario.is_admin %}
+      <a href="/admin/"
+        class="nav-link {% if request.url.path.startswith('/admin') %}active{% endif %}">Administração</a>
+      {% endif %}
+      {% if usuario and not usuario.is_admin %}
+      <a href="/dashboard"
+        class="nav-link {% if request.url.path.startswith('/dashboard') %}active{% endif %}">Dashboard</a>
+      {% endif %}
+      <a href="/auth/logout" class="nav-link nav-link--logout">Sair</a>
+    </div>
+  </nav>
+  {% endif %}
+
+  <main class="main-content">
+    {% block content %}{% endblock %}
+  </main>
+
+  <footer class="footer">
+    <p>FMP Financial CloudFlame &copy; 2025 — Dados por <a href="https://financialmodelingprep.com" target="_blank"
+        rel="noopener">FMP</a></p>
+    <p style="margin-top: 0.5rem; opacity: 0.8;">Elaborado por Jacn Soluções em IA</p>
+  </footer>
+
+  {% block scripts %}{% endblock %}
+</body>
+
+</html>

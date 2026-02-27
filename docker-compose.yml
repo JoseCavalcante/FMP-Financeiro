@@ -1,0 +1,53 @@
+version: "3.9"
+
+# ─ Rede interna compartilhada entre app e redis ──────────────────────────────
+networks:
+  fmp_net:
+    driver: bridge
+
+services:
+  # ── Serviço principal: FastAPI ─────────────────────────────────────────────
+  app: 
+    
+    image: jacn01/fmp_app:latest     
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: fmp_app
+    restart: unless-stopped
+    ports:
+      - "${APP_PORT:-8000}:${APP_PORT:-8000}"
+    env_file:
+      - .env
+    environment:
+      - REDIS_URL=${REDIS_URL:-redis://redis:6379/0}
+      - CF_ACCOUNT_ID=${CF_ACCOUNT_ID}
+      - CF_D1_DB_ID=${CF_D1_DB_ID}
+      - CF_D1_TOKEN=${CF_D1_TOKEN}
+      - FMP_API_KEY=${FMP_API_KEY}
+      - APP_PORT=${APP_PORT:-8000}
+      - APP_ENV=${APP_ENV:-dev}
+      - APP_ADMIN_MAIL=${APP_ADMIN_MAIL}
+      - APP_ADMIN_PASS=${APP_ADMIN_PASS}
+      - SECRET_KEY=${SECRET_KEY}
+    depends_on:
+      redis:
+        condition: service_healthy
+    networks:
+      - fmp_net
+    volumes:
+      # Em desenvolvimento, monte o código para hot-reload (comentar em produção)
+      - .:/workspace
+
+  # ── Serviço Redis para rate limiting ──────────────────────────────────────
+  redis:
+    image: redis:7-alpine
+    container_name: fmp_redis
+    restart: unless-stopped
+    networks:
+      - fmp_net
+    healthcheck:
+      test: [ "CMD", "redis-cli", "ping" ]
+      interval: 10s
+      timeout: 5s
+      retries: 5

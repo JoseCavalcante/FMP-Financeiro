@@ -1,0 +1,123 @@
+{% extends "base.html" %}
+
+{% block title %}Administração — FMP Financial{% endblock %}
+
+{% block content %}
+<div class="admin-container">
+    <div class="page-header">
+        <h1 class="page-title">⚙️ Painel Administrativo</h1>
+        <p class="page-subtitle">Gerencie os acessos dos usuários à plataforma</p>
+    </div>
+
+    {% if mensagem %}
+    <div class="alert alert--success" role="alert" id="admin-msg">
+        <span class="alert-icon">✅</span>
+        <span>{{ mensagem }}</span>
+    </div>
+    {% endif %}
+
+    <!-- Seção: Aprovações pendentes -->
+    <section class="admin-section">
+        <div class="section-header">
+            <h2 class="section-title">⏳ Aprovações Pendentes</h2>
+            <span class="badge badge--warning">{{ pendentes | length }}</span>
+        </div>
+
+        {% if pendentes %}
+        <div class="table-wrapper">
+            <table class="data-table" id="tabela-pendentes">
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>E-mail</th>
+                        <th>Cadastro</th>
+                        <th>Ações</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for u in pendentes %}
+                    <tr id="row-{{ u.id }}">
+                        <td class="td-id">#{{ u.id }}</td>
+                        <td>{{ u.email }}</td>
+                        <td>{{ u.created_at[:19] if u.created_at else '—' }}</td>
+                        <td class="td-actions">
+                            <form action="/admin/aprovar/{{ u.id }}" method="post" class="inline-form">
+                                <button type="submit" class="btn btn--success btn--sm">✅ Aprovar</button>
+                            </form>
+                            <form action="/admin/rejeitar/{{ u.id }}" method="post" class="inline-form"
+                                onsubmit="return confirm('Remover usuário {{ u.email }}?')">
+                                <button type="submit" class="btn btn--danger btn--sm">❌ Rejeitar</button>
+                            </form>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <div class="empty-state">
+            <span class="empty-icon">🎉</span>
+            <p>Nenhum usuário aguardando aprovação.</p>
+        </div>
+        {% endif %}
+    </section>
+
+    <!-- Seção: Todos os usuários -->
+    <section class="admin-section">
+        <div class="section-header">
+            <h2 class="section-title">👥 Todos os Usuários</h2>
+            <span class="badge badge--info">{{ todos | length }}</span>
+        </div>
+
+        {% if todos %}
+        <div class="table-wrapper">
+            <table class="data-table" id="tabela-usuarios">
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>E-mail</th>
+                        <th>Admin</th>
+                        <th>Status</th>
+                        <th>Cadastro</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for u in todos %}
+                    <tr class="{% if u.is_admin %}row--admin{% elif not u.is_approved %}row--pending{% endif %}">
+                        <td class="td-id">#{{ u.id }}</td>
+                        <td>{{ u.email }}</td>
+                        <td>{% if u.is_admin %}<span class="badge badge--purple">Admin</span>{% else %}—{% endif %}</td>
+                        <td>
+                            {% if u.is_approved %}
+                            <span class="badge badge--success">Aprovado</span>
+                            {% elif u.is_admin %}
+                            <span class="badge badge--purple">Admin</span>
+                            {% else %}
+                            <span class="badge badge--warning">Pendente</span>
+                            {% endif %}
+                        </td>
+                        <td>{{ u.created_at[:19] if u.created_at else '—' }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <div class="empty-state">
+            <span class="empty-icon">👤</span>
+            <p>Nenhum usuário cadastrado.</p>
+        </div>
+        {% endif %}
+    </section>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    // Auto-ocultar mensagens de sucesso após 4s
+    const msg = document.getElementById('admin-msg');
+    if (msg) {
+        setTimeout(() => { msg.style.opacity = '0'; msg.style.transition = 'opacity 0.5s'; }, 4000);
+    }
+</script>
+{% endblock %}
